@@ -1,0 +1,76 @@
+
+# Environment variables and passwords
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local databases
+*.db
+*.sqlite3
+
+# RAG vector databases
+chroma_db/
+vector_db/
+backend/chroma_db/
+backend/vector_db/
+
+# Private uploaded documents
+uploads/
+backend/uploads/
+data/private/
+
+# Frontend dependencies
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+*.log
+
+# IDE settings
+.idea/
+
+# ChromaDB vector storage
+chroma_data/
+backend/chroma_db/
+
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Database
+*.db
+*.sqlite3
+
+# Frontend
+node_modules/
+dist/
+
+# Logs
+*.log
+
+# IDE
+.idea/
+
+# ChromaDB
+chroma_data/
+backend/chroma_db/s
