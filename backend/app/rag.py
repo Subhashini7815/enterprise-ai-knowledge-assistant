@@ -5,7 +5,6 @@ from docx import Document as WordDocument
 import chromadb
 from sentence_transformers import SentenceTransformer
 from app.config import settings
-
 Path(settings.chroma_path).mkdir(parents=True, exist_ok=True)
 client = chromadb.PersistentClient(path=settings.chroma_path)
 collection = client.get_or_create_collection("enterprise_knowledge")

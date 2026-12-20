@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
+from typing import List
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.database import Base, engine, get_db
@@ -22,8 +23,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-class Question(BaseModel):
-    question: str = Field(min_length=3, max_length=2000)
+
+class MultipleQuestions(BaseModel):
+    questions: List[str] = Field(min_length=1, max_length=10)
+    
 class FeedbackIn(BaseModel):
     message_id: int
     rating: int = Field(ge=1, le=5)
@@ -100,19 +103,71 @@ def delete_document(doc_id: int, db: Session = Depends(get_db), user: User = Dep
     return {"status": "deleted"}
 
 @app.post("/api/chat")
-def chat(data: Question, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    if not db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)):
-        raise HTTPException(400, "Upload a document first")
-    try:
-        sources = retrieve(data.question, user.id)
-        answer = answer_question(data.question, sources)
-    except Exception as exc:
-        raise HTTPException(503, "RAG service unavailable: " + str(exc)[:180])
-    msg = ChatMessage(owner_id=user.id, question=data.question, answer=answer)
-    db.add(msg); db.commit(); db.refresh(msg)
-    return {"message_id": msg.id, "answer": answer,
-            "sources": [{"source": s["filename"], "chunk": s["chunk"] + 1} for s in sources]}
+def chat(
+    data: MultipleQuestions,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user)
+):
+    
+    if not db.scalar(
+        select(Document.id)
+        .where(Document.owner_id == user.id)
+        .limit(1)
+    ):
+        raise HTTPException(
+            400,
+            "Upload a document first"
+        )
 
+    results = []
+
+    for question in data.questions:
+
+        question = question.strip()
+
+        if len(question) < 3 or len(question) > 2000:
+            raise HTTPException(
+                400,
+                "Each question must contain 3 to 2000 characters"
+            )
+
+        try:
+            sources = retrieve(question, user.id)
+
+            answer = answer_question(question, sources)
+
+            msg = ChatMessage(
+                owner_id=user.id,
+                question=question,
+                answer=answer
+            )
+
+            db.add(msg)
+            db.commit()
+            db.refresh(msg)
+
+            results.append({
+                "message_id": msg.id,
+                "question": question,
+                "answer": answer,
+                "sources": [
+                    {
+                        "source": s["filename"],
+                        "chunk": s["chunk"] + 1
+                    }
+                    for s in sources
+                ]
+            })
+
+        except Exception as exc:
+            db.rollback()
+            raise HTTPException(
+                503,
+                "RAG service unavailable: " + str(exc)[:180]
+            )
+    return {
+        "results": results
+    }
 @app.get("/api/chat/history")
 def history(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.scalars(select(ChatMessage).where(ChatMessage.owner_id == user.id)
